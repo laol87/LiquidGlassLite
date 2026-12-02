@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <string.h>
 
 static char kLGLRimLayerKey;
 
@@ -11,7 +12,7 @@ static void LGLApplyGlassRim(UIView *targetView) {
     if (!targetView || !targetView.window) return;
     if ([NSProcessInfo processInfo].isLowPowerModeEnabled || UIAccessibilityIsReduceTransparencyEnabled()) {
         CALayer *existing = objc_getAssociatedObject(targetView, &kLGLRimLayerKey);
-        existing.hidden = YES;
+        if (existing) existing.hidden = YES;
         return;
     }
 
@@ -23,13 +24,16 @@ static void LGLApplyGlassRim(UIView *targetView) {
         rimLayer = [CAGradientLayer layer];
         rimLayer.startPoint = CGPointMake(0.0, 0.0);
         rimLayer.endPoint = CGPointMake(1.0, 1.0);
-        rimLayer.locations = @[@0.0, @0.38, @0.65, @1.0];
-        rimLayer.colors = @[
+        rimLayer.locations = [NSArray arrayWithObjects:
+            [NSNumber numberWithDouble:0.0],
+            [NSNumber numberWithDouble:0.38],
+            [NSNumber numberWithDouble:0.65],
+            [NSNumber numberWithDouble:1.0], nil];
+        rimLayer.colors = [NSArray arrayWithObjects:
             (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.62].CGColor,
             (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.12].CGColor,
             (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.08].CGColor,
-            (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor
-        ];
+            (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor, nil];
 
         CAShapeLayer *maskLayer = [CAShapeLayer layer];
         maskLayer.fillColor = [UIColor clearColor].CGColor;
@@ -63,8 +67,8 @@ static void LGLApplyGlassRim(UIView *targetView) {
         SBDockView *strongSelf = weakSelf;
         if (!strongSelf || !strongSelf.window) return;
         for (UIView *subview in strongSelf.subviews) {
-            NSString *clsName = NSStringFromClass([subview class]);
-            if ([clsName containsString:@"Material"] || [clsName containsString:@"Backdrop"] || [clsName containsString:@"WallpaperEffect"]) {
+            const char *clsName = class_getName([subview class]);
+            if (clsName && (strstr(clsName, "Material") || strstr(clsName, "Backdrop") || strstr(clsName, "WallpaperEffect"))) {
                 LGLApplyGlassRim(subview);
             }
         }
