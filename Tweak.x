@@ -8,6 +8,8 @@ static BOOL gLGLLowPowerMode = NO;
 @interface LGLRimOverlayView : UIView
 @property (nonatomic, strong) CAGradientLayer *rimLayer;
 @property (nonatomic, strong) CAShapeLayer *maskLayer;
+@property (nonatomic, assign) CGRect lastBounds;
+@property (nonatomic, assign) BOOL lastLowPower;
 @end
 
 @implementation LGLRimOverlayView
@@ -17,7 +19,8 @@ static BOOL gLGLLowPowerMode = NO;
     if (self) {
         self.userInteractionEnabled = NO;
         self.backgroundColor = [UIColor clearColor];
-        self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        _lastBounds = CGRectZero;
+        _lastLowPower = NO;
 
         _rimLayer = [CAGradientLayer layer];
         _rimLayer.startPoint = CGPointMake(0.0, 0.0);
@@ -39,16 +42,27 @@ static BOOL gLGLLowPowerMode = NO;
              borderWidth:(CGFloat)borderWidth
                 topAlpha:(CGFloat)topAlpha
              bottomAlpha:(CGFloat)bottomAlpha {
-    if (gLGLLowPowerMode || UIAccessibilityIsReduceTransparencyEnabled() ||
-        CGRectIsEmpty(bounds) || CGRectIsNull(bounds) || CGRectIsInfinite(bounds) ||
-        isnan(bounds.size.width) || isnan(bounds.size.height) ||
-        bounds.size.width < 44.0 || bounds.size.height < 28.0) {
+    BOOL shouldHide = (gLGLLowPowerMode || UIAccessibilityIsReduceTransparencyEnabled() ||
+                       CGRectIsEmpty(bounds) || CGRectIsNull(bounds) || CGRectIsInfinite(bounds) ||
+                       isnan(bounds.size.width) || isnan(bounds.size.height) ||
+                       bounds.size.width < 44.0 || bounds.size.height < 28.0);
+
+    if (CGRectEqualToRect(_lastBounds, bounds) && _lastLowPower == shouldHide) {
+        return;
+    }
+
+    _lastBounds = bounds;
+    _lastLowPower = shouldHide;
+
+    if (shouldHide) {
         self.hidden = YES;
         return;
     }
 
     self.hidden = NO;
-    self.frame = bounds;
+    if (!CGRectEqualToRect(self.frame, bounds)) {
+        self.frame = bounds;
+    }
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -87,7 +101,7 @@ static BOOL gLGLLowPowerMode = NO;
 
 static void LGLApplyToView(UIView *view, CGFloat borderWidth, CGFloat topAlpha, CGFloat bottomAlpha) {
     @try {
-        if (!view || view.hidden || view.alpha < 0.05) return;
+        if (!view || !view.window || view.hidden || view.alpha < 0.05) return;
         CGRect bounds = view.bounds;
         CGSize screenSize = [UIScreen mainScreen].bounds.size;
         if (bounds.size.width >= screenSize.width - 2.0 && bounds.size.height >= screenSize.height - 2.0) {
@@ -99,18 +113,14 @@ static void LGLApplyToView(UIView *view, CGFloat borderWidth, CGFloat topAlpha, 
             overlay = [[LGLRimOverlayView alloc] initWithFrame:bounds];
             [view addSubview:overlay];
             objc_setAssociatedObject(view, &kLGLOverlayViewKey, overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        } else if (overlay.superview != view) {
-            [view addSubview:overlay];
         }
 
-        [view bringSubviewToFront:overlay];
         [overlay updateWithBounds:bounds
                      cornerRadius:view.layer.cornerRadius
                       borderWidth:borderWidth
                          topAlpha:topAlpha
                       bottomAlpha:bottomAlpha];
     } @catch (NSException *exception) {
-        // Silently ignore layout edge cases
     }
 }
 
@@ -118,12 +128,10 @@ static void LGLApplyToView(UIView *view, CGFloat borderWidth, CGFloat topAlpha, 
 
 - (void)layoutSubviews {
     %orig;
+    if (!self.window) return;
     for (UIView *subview in self.subviews) {
         NSString *clsName = NSStringFromClass([subview class]);
         if ([clsName containsString:@"Material"] || [clsName containsString:@"Backdrop"] || [clsName containsString:@"WallpaperEffect"]) {
-            if (@available(iOS 13.0, *)) {
-                subview.layer.cornerCurve = kCACornerCurveContinuous;
-            }
             LGLApplyToView(subview, 1.35, 0.62, 0.34);
         }
     }
