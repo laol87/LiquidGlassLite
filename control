@@ -1,0 +1,9 @@
+Package: com.liquidglass.lite
+Name: LiquidGlassLite
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Power-efficient iOS Liquid Glass visual tweak for rootless iOS 17 (arm64e).
+Maintainer: LiquidGlassLite
+Author: LiquidGlassLite
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000) | ellekit
