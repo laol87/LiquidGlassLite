@@ -7,20 +7,19 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Theos
-        run: |
-          git clone --recursive https://github.com/theos/theos.git $HOME/theos
-          mkdir -p $HOME/theos/sdks
-          curl -sL https://github.com/theos/sdks/archive/master.tar.gz | tar -xz -C $HOME/theos/sdks --strip-components=1
+      - name: Setup Theos
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-dir: ${{ runner.temp }}/theos
 
       - name: Build Rootless Package (arm64e)
         run: |
-          export THEOS=$HOME/theos
+          export THEOS=${{ runner.temp }}/theos
           make clean package FINALPACKAGE=1
 
       - name: Upload .deb Artifact
