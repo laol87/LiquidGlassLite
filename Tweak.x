@@ -7,14 +7,7 @@
 static char kLGLRimLayerKey;
 static char kLGLSheenLayerKey;
 
-@interface MTMaterialView : UIView
-@property (nonatomic, assign) double weighting;
-@end
-
-@interface SBDockView : UIView
-@end
-
-static void LGLApplyGlassEffect(UIView *targetView, CGFloat borderWidth, CGFloat topAlpha, CGFloat bottomAlpha, CGFloat sheenAlpha) {
+static void LGLApplyGlassEffect(UIView *targetView, CGFloat borderWidth, CGFloat topAlpha, CGFloat bottomAlpha, CGFloat sheenAlpha, CGFloat fallbackRadius) {
     @try {
         if (!targetView || !targetView.window || targetView.hidden || targetView.alpha < 0.05) return;
 
@@ -30,14 +23,14 @@ static void LGLApplyGlassEffect(UIView *targetView, CGFloat borderWidth, CGFloat
 
         CGRect bounds = targetView.bounds;
         if (CGRectIsEmpty(bounds) || CGRectIsNull(bounds) || CGRectIsInfinite(bounds)) return;
-        if (bounds.size.width < 60.0 || bounds.size.height < 40.0) return;
+        if (bounds.size.width < 50.0 || bounds.size.height < 40.0) return;
 
         CGSize screenSize = [UIScreen mainScreen].bounds.size;
-        if (bounds.size.width >= screenSize.width - 4.0 && bounds.size.height >= screenSize.height - 4.0) return;
+        if (bounds.size.width >= screenSize.width - 4.0 || bounds.size.height >= screenSize.height * 0.5) return;
 
         CGFloat radius = targetView.layer.cornerRadius;
-        if (radius < 10.0) {
-            radius = MIN(bounds.size.height * 0.42, 38.0);
+        if (radius < 8.0) {
+            radius = fallbackRadius;
         }
 
         if (!sheenLayer) {
@@ -103,21 +96,25 @@ static void LGLApplyGlassEffect(UIView *targetView, CGFloat borderWidth, CGFloat
     }
 }
 
+@interface SBDockView : UIView
+@end
+
 %hook SBDockView
 
 - (void)didMoveToWindow {
     %orig;
     if (!self.window) return;
     __weak SBDockView *weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         SBDockView *strongSelf = weakSelf;
         if (!strongSelf || !strongSelf.window) return;
         for (UIView *subview in strongSelf.subviews) {
-            if (subview.bounds.size.width > 250.0 && subview.bounds.size.height > 60.0) {
+            if (subview.bounds.size.width > 250.0 && subview.bounds.size.height > 60.0 && subview.bounds.size.height < 140.0) {
                 const char *clsName = class_getName([subview class]);
                 if (clsName && (strstr(clsName, "Material") || strstr(clsName, "Backdrop") || strstr(clsName, "WallpaperEffect"))) {
                     subview.alpha = 0.88;
-                    LGLApplyGlassEffect(subview, 1.5, 0.85, 0.55, 0.22);
+                    LGLApplyGlassEffect(subview, 1.5, 0.85, 0.55, 0.22, 34.0);
+                    break;
                 }
             }
         }
@@ -126,18 +123,37 @@ static void LGLApplyGlassEffect(UIView *targetView, CGFloat borderWidth, CGFloat
 
 %end
 
-%hook MTMaterialView
+@interface NCNotificationShortLookView : UIView
+@end
+
+%hook NCNotificationShortLookView
 
 - (void)didMoveToWindow {
     %orig;
     if (!self.window) return;
-    __weak MTMaterialView *weakSelf = self;
+    __weak NCNotificationShortLookView *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        MTMaterialView *strongSelf = weakSelf;
+        NCNotificationShortLookView *strongSelf = weakSelf;
         if (!strongSelf || !strongSelf.window) return;
-        // Skip Dock subviews already styled by SBDockView
-        if (strongSelf.superview && strstr(class_getName([strongSelf.superview class]), "Dock")) return;
-        LGLApplyGlassEffect(strongSelf, 1.25, 0.72, 0.42, 0.16);
+        LGLApplyGlassEffect(strongSelf, 1.2, 0.72, 0.42, 0.16, 20.0);
+    });
+}
+
+%end
+
+@interface CCUIContentModuleContentContainerView : UIView
+@end
+
+%hook CCUIContentModuleContentContainerView
+
+- (void)didMoveToWindow {
+    %orig;
+    if (!self.window) return;
+    __weak CCUIContentModuleContentContainerView *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        CCUIContentModuleContentContainerView *strongSelf = weakSelf;
+        if (!strongSelf || !strongSelf.window) return;
+        LGLApplyGlassEffect(strongSelf, 1.25, 0.78, 0.45, 0.18, 22.0);
     });
 }
 
